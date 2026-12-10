@@ -1,0 +1,23 @@
+name: sync-sheet
+on:
+  schedule: [{cron: "*/30 * * * *"}]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download xlsx from OneDrive
+        run: |
+          LINK="https://1drv.ms/x/c/9f6723e85f7ba94a/IQAUDNkcTI16SYQjqtTe9Bg7ARo4i78ansVTkDckjEaUC0I?e=iE9vf3"
+          B64=$(printf '%s' "$LINK" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+          curl -fsSL "https://api.onedrive.com/v1.0/shares/u!$B64/root/content" -o new.xlsx
+          test $(stat -c%s new.xlsx) -gt 1000
+          mv new.xlsx data.xlsx
+      - name: Commit if changed
+        run: |
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add data.xlsx
+          git diff --cached --quiet || (git commit -m "update data" && git push)

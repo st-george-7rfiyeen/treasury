@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>خزينة الكنيسة</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e3a5f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--tx:#1b2433;--mut:#6b7688;--pri:#1e3a5f;--acc:#c9a24b;--in:#1a8f5a;--out:#c0392b;--bd:#e2e6ee}
+@media(prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2230;--tx:#e8edf5;--mut:#94a0b4;--pri:#7fb0ee;--bd:#2a3446;--in:#4cc38a;--out:#ff7b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+header{background:linear-gradient(135deg,#1e3a5f,#2c5282);color:#fff;padding:14px 14px 10px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+header small{opacity:.85;font-size:11.5px;display:block;margin-top:3px}
+button{font-family:inherit;cursor:pointer}
+.rb{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px}
+.bal{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.bal div{flex:0 0 auto;min-width:112px;background:rgba(255,255,255,.14);border-radius:10px;padding:7px 10px}
+.bal div.t{background:var(--acc);color:#1b2433}
+.bal b{display:block;font-size:15px;direction:ltr;text-align:right}.bal span{font-size:11.5px;opacity:.9}
+main{padding:12px;max-width:1100px;margin:auto}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font-size:14px}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+@media(prefers-color-scheme:dark){.tabs button.on{color:#10151f}}
+.fl{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.fl label{font-size:11.5px;color:var(--mut);display:block;margin-bottom:2px}
+.fl select,.fl input{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-family:inherit;font-size:13px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.sum div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center}
+.sum span{font-size:12px;color:var(--mut)}.sum b{display:block;font-size:16px;margin-top:2px;direction:ltr}
+.in{color:var(--in)}.out{color:var(--out)}
+.bar{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.bar button{padding:7px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:13px}
+.bar button.on{background:var(--pri);color:#fff}.cnt{color:var(--mut);font-size:12px;margin-inline-start:auto}
+details{background:var(--card);border:1px solid var(--bd);border-radius:10px;margin-bottom:6px}
+details details{margin:4px 8px;background:var(--bg)}
+summary{padding:10px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+summary em{font-style:normal;direction:ltr;font-weight:700}
+.tw{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;background:var(--card)}
+th,td{padding:7px 9px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+td.w{white-space:normal;min-width:160px}th{background:var(--bg);color:var(--mut);position:sticky;top:0;cursor:pointer}
+.nm{direction:ltr;font-weight:700}
+.empty,.err{text-align:center;padding:30px;color:var(--mut)}.err{color:var(--out)}
+a{color:var(--pri)}
+.ch{display:flex;gap:6px;align-items:flex-end;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:4px;overflow-x:auto}.cc{flex:1;min-width:48px;text-align:center;cursor:pointer}.bb{height:110px;display:flex;gap:3px;align-items:flex-end;justify-content:center}.bb i{width:40%;border-radius:4px 4px 0 0;display:block}.cc small{font-size:11px;color:var(--mut)}.lg{font-size:12px;margin:4px 0 10px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+ <h1><span>⛪ خزينة الكنيسة</span><button class="rb" onclick="load(true)">↻ تحديث</button></h1>
+ <small id="upd">جاري التحميل…</small>
+ <div class="bal" id="bal"></div>
+</header>
+<main>
+ <div class="tabs"><button id="t1" class="on" onclick="tab(1)">💰 الخزينة</button><button id="t2" onclick="tab(2)">📚 المكتبة</button></div>
+ <div id="v1"></div><div id="v2" hidden></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* ===== الإعدادات ===== */
+const CFG={
+ ONEDRIVE:"https://1drv.ms/x/c/9f6723e85f7ba94a/IQAUDNkcTI16SYQjqtTe9Bg7ARo4i78ansVTkDckjEaUC0I?e=iE9vf3",
+ LOCAL:"data.xlsx",            // يتحدث تلقائياً بواسطة GitHub Action
+ REFRESH_MS:5*60*1000,
+ INCOME:/مقبوض|إيراد|ايراد|وارد|قبض|دخل|إيداع|ايداع|تحصيل|تبرع/,
+ EXPENSE:/مدفوع|مصروف|منصرف|صرف|خارج|سحب|دفع/
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>(+n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+let T=[],L={pl:null},F={},LF={},view="g",curTab=1,loadedAt=null;
+const COLS=["التاريخ","خزينة","نوع الحركة","رئيسية","بند","المبلغ","البيان","الأنشطة","الأماكن","المكان فرعي","المستند"];
+
+function toDate(v){
+ if(v instanceof Date&&!isNaN(v))return new Date(v.getTime()+12*36e5);
+ if(typeof v==="number")return new Date(Math.round((v-25569)*864e5));
+ if(typeof v==="string"&&v.trim()){const m=v.match(/(\d{1,4})[\/\-.](\d{1,2})[\/\-.](\d{1,4})/);
+  if(m){let[a,b,c]=[+m[1],+m[2],+m[3]];return a>31?new Date(Date.UTC(a,b-1,c)):new Date(Date.UTC(c<100?2000+c:c,b-1,a))}}
+ return null}
+const iso=d=>d?d.toISOString().slice(0,10):"";
+const sign=t=>CFG.INCOME.test(t)?1:CFG.EXPENSE.test(t)?-1:0;
+const num=v=>typeof v==="number"?v:parseFloat(String(v).replace(/[,\s]/g,"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)))||0;
+
+async function getBuf(){
+ const tries=[CFG.LOCAL+"?t="+Date.now()];
+ const b64=btoa(CFG.ONEDRIVE).replace(/=+$/,"").replace(/\//g,"_").replace(/\+/g,"-");
+ tries.push("https://api.onedrive.com/v1.0/shares/u!"+b64+"/root/content");
+ let last;for(const u of tries){try{const r=await fetch(u,{cache:"no-store"});if(r.ok){const b=await r.arrayBuffer();if(b.byteLength>1000)return b}last=r.status}catch(e){last=e.message}}
+ throw new Error("تعذر تحميل الملف ("+last+")")}
+
+async function load(manual){
+ try{
+  if(manual)$("upd").textContent="جاري التحديث…";
+  const wb=XLSX.read(await getBuf(),{type:"array",cellDates:true});
+  let tr=null,pl=null,best=0;
+  for(const n of wb.SheetNames){
+   const ws=wb.Sheets[n];
+   if(!tr){const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
+    if(rows.length){const h=Object.keys(rows[0]);if(h.includes("خزينة")&&h.includes("المبلغ")){tr=rows;continue}}}
+   if(/نتيجة المكتبة/.test(n)){const arr=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+    const hi=arr.findIndex(r=>r.includes("البيان"));if(hi<0)continue;
+    const head=arr[hi],cnt=head.filter(x=>String(x).trim()).length;
+    if(cnt>=best){best=cnt;pl={name:n,head,rows:arr.slice(hi+1).filter(r=>r.some(x=>x!==""))}}}
+  }
+  if(!tr)throw new Error("لم أجد شيت الخزينة (أعمدة: خزينة / المبلغ)");
+  T=tr.map(r=>{const d=toDate(r["التاريخ"]);const a=num(r["المبلغ"]);const s=sign(String(r["نوع الحركة"]));
+   return{...r,_d:d,_ds:iso(d),_a:a,_s:s,_v:a*s}}).filter(r=>r["المبلغ"]!==""||r["خزينة"]);
+  L={pl};
+  loadedAt=new Date();render()
+ }catch(e){$("upd").textContent="⚠ "+e.message;if(!T.length)$("v1").innerHTML='<div class="err">'+esc(e.message)+'<br><small>تأكد من إعداد الربط (راجع التعليمات)</small></div>'}
+}
+
+function uniq(rows,k){return[...new Set(rows.map(r=>String(r[k]??"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"))}
+function head(){
+ const ds=T.map(r=>r._ds).filter(Boolean).sort();const last=ds[ds.length-1];
+ $("upd").textContent="آخر تحديث للشيت (آخر حركة): "+(last||"—")+"  •  آخر تحميل: "+loadedAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});
+ const by={};T.forEach(r=>{const k=r["خزينة"]||"—";by[k]=(by[k]||0)+r._v});
+ let tot=0,h="";Object.entries(by).forEach(([k,v])=>{tot+=v;h+=`<div><span>${esc(k)}</span><b>${fmt(v)}</b></div>`});
+ $("bal").innerHTML=h+`<div class="t"><span>الإجمالي</span><b>${fmt(tot)}</b></div>`}
+
+function sel(id,label,opts,val,fn){return`<div><label>${label}</label><select onchange="${fn}('${id}',this.value)"><option value="">الكل</option>${opts.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select></div>`}
+function setF(k,v){F[k]=v;render1()}function setLF(k,v){LF[k]=v;render2()}
+function render(){head();render1();render2()}
+
+function render1(){
+ const keys=[["خزينة","الخزينة"],["نوع الحركة","نوع الحركة"],["رئيسية","البند الرئيسي"],["بند","البند"],["الأنشطة","النشاط"],["الأماكن","المكان"],["المكان فرعي","المكان الفرعي"]];
+ let h='<div class="fl">'+keys.map(([k,l])=>sel(k,l,uniq(T,k),F[k]||"","setF")).join("")+
+ `<div><label>من تاريخ</label><input type="date" value="${F.from||""}" onchange="setF('from',this.value)"></div>
+  <div><label>إلى تاريخ</label><input type="date" value="${F.to||""}" onchange="setF('to',this.value)"></div>
+  <div><label>بحث في البيان</label><input type="search" value="${esc(F.q||"")}" oninput="F.q=this.value;clearTimeout(window._q);window._q=setTimeout(render1,350)" placeholder="اكتب للبحث…"></div></div>`;
+ const rows=T.filter(r=>keys.every(([k])=>!F[k]||String(r[k]).trim()===F[k])&&(!F.from||r._ds>=F.from)&&(!F.to||r._ds<=F.to)&&(!F.q||String(r["البيان"]).includes(F.q)));
+ const inc=rows.filter(r=>r._s>0).reduce((a,r)=>a+r._a,0),exp=rows.filter(r=>r._s<0).reduce((a,r)=>a+r._a,0);
+ h+=`<div class="sum"><div><span>إيرادات</span><b class="in">${fmt(inc)}</b></div><div><span>مصروفات</span><b class="out">${fmt(exp)}</b></div><div><span>الصافي</span><b>${fmt(inc-exp)}</b></div></div>
+ <div class="bar"><button class="${view==="g"?"on":""}" onclick="view='g';render1()">🗂 مجمّع (تفصيل تدريجي)</button><button class="${view==="t"?"on":""}" onclick="view='t';render1()">📋 جدول</button><button onclick="F={};render1()">✕ مسح الفلاتر</button><span class="cnt">${rows.length} حركة</span></div>`;
+ h+=rows.length?(view==="g"?grouped(rows):table(rows)):'<div class="empty">لا توجد بيانات مطابقة</div>';
+ $("v1").innerHTML=h}
+
+const net=rs=>rs.reduce((a,r)=>a+r._v,0);
+const cls=n=>n<0?"out":"in";
+function grouped(rows){
+ const g=(rs,k)=>{const m={};rs.forEach(r=>(m[r[k]||"غير محدد"]??=[]).push(r));return Object.entries(m).sort((a,b)=>Math.abs(net(b[1]))-Math.abs(net(a[1])))};
+ return g(rows,"رئيسية").map(([m,rs])=>`<details><summary><span>${esc(m)}</span><em class="${cls(net(rs))}">${fmt(net(rs))}</em></summary>`+
+  g(rs,"بند").map(([b,rr])=>`<details><summary><span>${esc(b)} <small style="color:var(--mut)">(${rr.length})</small></span><em class="${cls(net(rr))}">${fmt(net(rr))}</em></summary><div class="tw">${table(rr.sort((a,b)=>b._ds.localeCompare(a._ds)),true)}</div></details>`).join("")+`</details>`).join("")}
+function table(rows,short){
+ const cols=short?["التاريخ","خزينة","الأنشطة","الأماكن","المكان فرعي","المبلغ","البيان","المستند"]:COLS;
+ rows=rows.slice().sort((a,b)=>b._ds.localeCompare(a._ds));
+ const cell=(r,c)=>{if(c==="التاريخ")return esc(r._ds);
+  if(c==="المبلغ")return`<span class="nm ${cls(r._s||1)==="out"?"out":"in"}">${r._s<0?"−":""}${fmt(r._a)}</span>`;
+  if(c==="المستند"){const v=String(r[c]);return/^https?:/.test(v)?`<a href="${esc(v)}" target="_blank">فتح</a>`:esc(v)}
+  return esc(r[c])};
+ const t=`<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,short?500:1000).map(r=>`<tr>${cols.map(c=>`<td class="${c==="البيان"?"w":""}">${cell(r,c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+ return short?t:`<div class="tw">${t}</div>`}
+
+/* ===== المكتبة ===== */
+function render2(){
+ const p=L.pl;let h="";
+ if(p){
+  const li=p.head.indexOf("البيان");
+  const cols=p.head.map((c,i)=>({c:String(c).trim(),i})).filter(x=>x.c&&x.i!==li);
+  const months=cols.filter(x=>!/الإجمالي|%/.test(x.c));
+  const rows=p.rows.filter(r=>String(r[li]).trim()).map(r=>({l:String(r[li]).trim(),r}));
+  const find=re=>rows.find(x=>re.test(x.l));
+  const m=months.find(x=>x.c===LF.m)||months[months.length-1];
+  const val=(row,col)=>row?num(row.r[col.i]):0;
+  const S=find(/^المبيعات/),G=find(/مجمل/),N=find(/صافي/);
+  h+=`<div class="bar" style="margin-top:0">`+months.map(x=>`<button class="${x===m?"on":""}" onclick="setLF('m','${x.c}')">${esc(x.c)}</button>`).join("")+`</div>`;
+  const sales=val(S,m),net=val(N,m);
+  h+=`<div class="sum" style="grid-template-columns:repeat(2,1fr)"><div><span>مبيعات ${esc(m.c)}</span><b>${fmt(sales)}</b></div>
+  <div><span>${G?"مجمل الربح":"—"}</span><b class="${cls(val(G,m))}">${fmt(val(G,m))}</b></div>
+  <div><span>صافي الربح</span><b class="${cls(net)}">${fmt(net)}</b></div>
+  <div><span>هامش صافي الربح</span><b>${sales?(net/sales*100).toFixed(1):0}%</b></div></div>`;
+  const mx=Math.max(1,...months.map(x=>val(S,x)));
+  h+=`<div class="ch">`+months.map(x=>`<div class="cc" onclick="setLF('m','${x.c}')"><div class="bb"><i style="height:${val(S,x)/mx*100}%;background:var(--pri)"></i><i style="height:${Math.max(0,val(N,x))/mx*100}%;background:var(--in)"></i></div><small>${esc(x.c)}</small></div>`).join("")+`</div><div class="lg"><span style="color:var(--pri)">■ مبيعات</span> <span style="color:var(--in)">■ صافي الربح</span></div>`;
+  h+=`<div class="tw"><table><thead><tr><th>البيان</th>${cols.map(x=>`<th>${esc(x.c)}</th>`).join("")}</tr></thead><tbody>`+rows.map(x=>`<tr style="${/صافي|مجمل/.test(x.l)?"font-weight:700;background:var(--bg)":""}"><td>${esc(x.l)}</td>`+cols.map(c=>{const v=x.r[c.i];if(v==="")return"<td></td>";const n=num(v);return`<td><span class="nm ${n<0?"out":""}">${c.c==="%"?(n*100).toFixed(1)+"%":fmt(n)}</span></td>`}).join("")+`</tr>`).join("")+`</tbody></table></div>`;
+ }
+ /* حركات خزينة المكتبة */
+ const lt=T.filter(r=>/المكتبة/.test(r["خزينة"]));
+ const f=lt.filter(r=>(!LF["بند"]||r["بند"]===LF["بند"])&&(!LF["رئيسية"]||r["رئيسية"]===LF["رئيسية"])&&(!LF.from||r._ds>=LF.from)&&(!LF.to||r._ds<=LF.to)&&(!LF.q||String(r["البيان"]).includes(LF.q)));
+ const inc=f.filter(r=>r._s>0).reduce((a,r)=>a+r._a,0),exp=f.filter(r=>r._s<0).reduce((a,r)=>a+r._a,0);
+ h+=`<h3 style="margin:18px 2px 8px;font-size:15px">📒 حركات خزينة المكتبة</h3><div class="fl">`+sel("رئيسية","البند الرئيسي",uniq(lt,"رئيسية"),LF["رئيسية"]||"","setLF")+sel("بند","البند",uniq(lt,"بند"),LF["بند"]||"","setLF")+
+ `<div><label>من تاريخ</label><input type="date" value="${LF.from||""}" onchange="setLF('from',this.value)"></div><div><label>إلى تاريخ</label><input type="date" value="${LF.to||""}" onchange="setLF('to',this.value)"></div>
+ <div><label>بحث</label><input type="search" value="${esc(LF.q||"")}" oninput="LF.q=this.value;clearTimeout(window._q2);window._q2=setTimeout(render2,350)"></div></div>
+ <div class="sum"><div><span>مقبوضات</span><b class="in">${fmt(inc)}</b></div><div><span>مدفوعات</span><b class="out">${fmt(exp)}</b></div><div><span>الصافي</span><b>${fmt(inc-exp)}</b></div></div>
+ <div class="bar"><button onclick="const m=LF.m;LF={m};render2()">✕ مسح الفلاتر</button><span class="cnt">${f.length} حركة</span></div>`;
+ h+=f.length?grouped(f):'<div class="empty">لا توجد حركات</div>';
+ $("v2").innerHTML=h}
+
+function tab(n){curTab=n;$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("t1").classList.toggle("on",n===1);$("t2").classList.toggle("on",n===2)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+setInterval(load,CFG.REFRESH_MS);
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+load();
+</script>
+</body>
+</html>
