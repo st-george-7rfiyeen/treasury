@@ -7,8 +7,10 @@
 <meta name="theme-color" content="#1e3a5f">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="خزينة الكنيسة">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1b2433;--mut:#6b7688;--pri:#1e3a5f;--acc:#c9a24b;--in:#1a8f5a;--out:#c0392b;--bd:#e2e6ee}
 @media(prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2230;--tx:#e8edf5;--mut:#94a0b4;--pri:#7fb0ee;--bd:#2a3446;--in:#4cc38a;--out:#ff7b6b}}
@@ -74,6 +76,7 @@ tr.tot td{background:var(--bg);font-weight:700}
 .nm{direction:ltr;display:inline-block}
 .go{display:block;width:100%;margin-top:10px;padding:13px;border-radius:12px;border:0;background:var(--pri);color:#fff;font-size:14px}
 @media(prefers-color-scheme:dark){.go{color:#10151f}}
+.ib{display:flex;gap:10px;align-items:center;background:linear-gradient(135deg,#fff6dc,#fdeab0);color:#4a3a00;border:1px solid #e7cf85;border-radius:14px;padding:11px 12px;margin-bottom:10px;font-size:13.5px;line-height:1.55}.ib>div{flex:1}.ib small{font-size:12px;opacity:.9}.ib button{background:#1e3a5f;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:13px}.ib span{cursor:pointer;font-size:16px;padding:4px}
 .empty,.err{text-align:center;padding:30px;color:var(--mut)}.err{color:var(--out)}
 a{color:var(--pri)}
 .ov{position:fixed;inset:0;background:#0007;z-index:20;display:none;align-items:flex-end}.ov.o{display:flex}
@@ -92,6 +95,7 @@ a{color:var(--pri)}
  <div class="bal" id="bal"></div>
 </header>
 <main>
+ <div id="inst"></div>
  <div id="v1"></div>
  <div id="v2" hidden>
   <div class="srch"><input id="q" type="search" placeholder="🔎 ابحث في البيان أو البند…" oninput="clearTimeout(window._q);window._q=setTimeout(()=>{F.q=this.value;renderM()},300)"><button class="fb" id="fbtn" onclick="openSh()">فلاتر</button></div>
@@ -136,20 +140,25 @@ async function getBuf(){
  let last;for(const u of tries){try{const r=await fetch(u,{cache:"no-store"});if(r.ok){const b=await r.arrayBuffer();if(b.byteLength>1000)return b}last=r.status}catch(e){last=e.message}}
  throw new Error("تعذر تحميل الملف ("+last+")")}
 
-/* شيت المكتبة بالشكل الرأسي: صف لكل شهر، وعمود لكل بند */
+/* شيت المكتبة: الشكل المعتمد = صف لكل شهر + عمود لكل بند (ويتعرف تلقائيًا على الشكل الأفقي القديم ويقلبه) */
+const ml=x=>{const d=x instanceof Date||typeof x==="number"?toDate(x):null;return d?{k:iso(d),l:MN[d.getUTCMonth()]+" "+d.getUTCFullYear()}:{k:String(x).trim(),l:String(x).trim()}};
 function parsePL(arr){
  const hi=arr.findIndex(r=>r.includes("البيان"));if(hi<0)return null;
- const head=arr[hi],li=head.indexOf("البيان");
- const metrics=head.map((c,i)=>({n:String(c).trim(),i})).filter(x=>x.n&&x.i!==li);
+ const head=arr[hi],li=head.indexOf("البيان"),body=arr.slice(hi+1).filter(r=>r.some(x=>x!==""));
+ const skip=/إجمال|اجمال/,pct=/^%$|نسبة/;
+ const fin=(metrics,months,tr)=>{const S=metrics.find(m=>/مبيعات/.test(m.n));return S&&months.length?{metrics,months,tr,S,G:metrics.find(m=>/مجمل/.test(m.n)),N:metrics.find(m=>/صافي/.test(m.n))}:null};
+ /* رأسي */
+ const metrics=head.map((c,i)=>({n:String(c).trim(),i})).filter(x=>x.n&&x.i!==li&&!pct.test(x.n));
  const months=[];
- for(const r of arr.slice(hi+1)){
-  const lab=r[li];if(lab===""||r.every(x=>x===""))continue;
-  if(/إجمال|اجمال/.test(String(lab)))continue;
-  const d=lab instanceof Date||typeof lab==="number"?toDate(lab):null;
-  const l=d?MN[d.getUTCMonth()]+" "+d.getUTCFullYear():String(lab).trim();
-  const v={};metrics.forEach(m=>v[m.n]=r[m.i]===""?0:num(r[m.i]));
-  months.push({k:d?iso(d):l,l,v})}
- return months.length?{metrics,months,S:metrics.find(m=>/مبيعات/.test(m.n)),G:metrics.find(m=>/مجمل/.test(m.n)),N:metrics.find(m=>/صافي/.test(m.n))}:null}
+ for(const r of body){const lab=r[li];if(lab===""||skip.test(String(lab)))continue;
+  const {k,l}=ml(lab);const v={};metrics.forEach(m=>v[m.n]=r[m.i]===""?0:num(r[m.i]));months.push({k,l,v})}
+ const p=fin(metrics,months,0);if(p)return p;
+ /* أفقي (قديم): نقلبه */
+ const cols=head.map((c,i)=>({c,i})).filter(x=>String(x.c).trim()&&x.i!==li&&!skip.test(String(x.c))&&!pct.test(String(x.c)));
+ const rows=body.filter(r=>String(r[li]).trim()&&!skip.test(String(r[li])));
+ const m2=rows.map(r=>({n:String(r[li]).trim()}));
+ const mo2=cols.map(c=>{const {k,l}=ml(c.c);const v={};rows.forEach((r,j)=>v[m2[j].n]=r[c.i]===""?0:num(r[c.i]));return{k,l,v}});
+ return fin(m2,mo2,1)}
 
 async function load(manual){
  try{
@@ -161,7 +170,7 @@ async function load(manual){
    if(!tr){const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
     if(rows.length){const h=Object.keys(rows[0]);if(h.includes("خزينة")&&h.includes("المبلغ")){tr=rows;continue}}}
    if(/المكتبة/.test(n)){const p=parsePL(XLSX.utils.sheet_to_json(ws,{header:1,defval:""}));
-    if(p&&p.months.length>=best){best=p.months.length;pl=p}}
+    const sc=p?p.months.length+(p.tr?0:.5):0;if(p&&sc>best){best=sc;pl=p}}
   }
   if(!tr)throw new Error("لم أجد شيت الخزينة (أعمدة: خزينة / المبلغ)");
   T=tr.map(r=>{const d=toDate(r["التاريخ"]);const a=num(r["المبلغ"]);const s=sign(String(r["نوع الحركة"]));
@@ -256,6 +265,20 @@ function tab(n){["v1","v2","v3"].forEach((v,i)=>{$(v).hidden=i+1!==n;$("n"+(i+1)
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 setInterval(load,CFG.REFRESH_MS);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+/* ===== رسالة تنزيل التطبيق ===== */
+let dip=null;
+const standalone=()=>(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+function showInst(){
+ let off="";try{off=localStorage.getItem("inst")}catch(e){}
+ if(off||standalone()){$("inst").innerHTML="";return}
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent||"");
+ const how=dip?"اضغط «تثبيت» وهتلاقيه على شاشة موبايلك":ios?"من زر المشاركة ⬆️ في سفاري اختر «إضافة إلى الشاشة الرئيسية»":"من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»";
+ $("inst").innerHTML=`<div class="ib"><div>📲 <b>نزّل الصفحة كتطبيق على موبايلك</b> باسم «خزينة الكنيسة»<br><small>${how}</small></div>${dip?'<button onclick="doInst()">تثبيت</button>':""}<span onclick="hideInst()">✕</span></div>`}
+function hideInst(){try{localStorage.setItem("inst","1")}catch(e){}$("inst").innerHTML=""}
+function doInst(){dip.prompt();dip.userChoice.then(()=>{dip=null;hideInst()})}
+window.addEventListener&&addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;showInst()});
+window.addEventListener&&addEventListener("appinstalled",hideInst);
+showInst();
 load();
 </script>
 </body>
