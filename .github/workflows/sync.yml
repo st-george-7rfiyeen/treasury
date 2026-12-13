@@ -9,54 +9,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Python and Playwright
+      - name: Download xlsx
+        env:
+          SHEET_URL: ${{ vars.SHEET_URL }}
         run: |
-          pip install playwright
-          playwright install chromium
-      - name: Download xlsx from OneDrive
-        run: |
-          python3 -c '
-          from playwright.sync_api import sync_playwright
-
-          url = "https://1drv.ms"
-
-          with sync_playwright() as p:
-              browser = p.chromium.launch()
-              context = browser.new_context(accept_downloads=True)
-              page = context.new_page()
-              page.goto(url, wait_until="domcontentloaded")
-              page.wait_for_timeout(15000)
-
-              # محاولة إيجاد رابط التحميل في شريط التضمين السفلي أو قائمة الملف
-              for frame in page.frames:
-                  dl = frame.locator("a[href*=\"download\"], button[aria-label*=\"Download\" i], button[title*=\"Download\" i], [id*=\"Download\" i]").first
-                  if dl.count() > 0:
-                      with page.expect_download(timeout=60000) as download_info:
-                          dl.click(force=True)
-                      download_info.value.save_as("new.xlsx")
-                      break
-              else:
-                  # إذا لم يظهر زر مباشر، نفتح قائمة File ثم Download
-                  for frame in page.frames:
-                      file_btn = frame.locator("button:has-text(\"File\"), [aria-label=\"File\"]").first
-                      if file_btn.count() > 0:
-                          file_btn.click(force=True)
-                          page.wait_for_timeout(2000)
-                          save_as = frame.locator("text=/Save as|Download/i").first
-                          if save_as.count() > 0:
-                              save_as.click(force=True)
-                              page.wait_for_timeout(2000)
-                              dl_copy = frame.locator("text=/Download a Copy|Download/i").first
-                              with page.expect_download(timeout=60000) as download_info:
-                                  dl_copy.click(force=True)
-                              download_info.value.save_as("new.xlsx")
-                              break
-              browser.close()
-          '
-          test -f new.xlsx && test $(stat -c%s new.xlsx) -gt 1000
+          # الرابط يُقرأ من: Settings > Secrets and variables > Actions > Variables > SHEET_URL
+          URL="${SHEET_URL:-https://1drv.ms/x/c/9f6723e85f7ba94a/IQAUDNkcTI16SYQjqtTe9Bg7ARo4i78ansVTkDckjEaUC0I}"
+          URL="${URL%%\?*}"
+          ok(){ [ -s new.xlsx ] && [ "$(head -c2 new.xlsx)" = "PK" ]; }
+          rm -f new.xlsx
+          if echo "$URL" | grep -q "docs.google.com/spreadsheets"; then
+            ID=$(echo "$URL" | sed -E 's#.*/d/([^/]+).*#\1#')
+            curl -fsSL "https://docs.google.com/spreadsheets/d/$ID/export?format=xlsx" -o new.xlsx || true
+          else
+            B64=$(printf '%s' "$URL" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+            curl -fsSL "https://api.onedrive.com/v1.0/shares/u!$B64/root/content" -o new.xlsx || true
+            ok || curl -fsSL "$URL?download=1" -o new.xlsx || true
+          fi
+          ok || { echo "::error::تعذر تحميل الملف. تأكد من رابط SHEET_URL ومن أن المشاركة (أي شخص لديه الرابط يمكنه العرض)"; exit 1; }
           mv new.xlsx data.xlsx
       - name: Commit if changed
         run: |
-          git config user.name "bot"; git config user.email "bot@https://github.com"
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
           git add data.xlsx
           git diff --cached --quiet || (git commit -m "update data" && git push)
