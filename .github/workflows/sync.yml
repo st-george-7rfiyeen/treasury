@@ -16,7 +16,6 @@ jobs:
       - name: Download xlsx from OneDrive
         run: |
           python3 -c '
-          import time
           from playwright.sync_api import sync_playwright
 
           url = "https://1drv.ms"
@@ -26,24 +25,35 @@ jobs:
               context = browser.new_context(accept_downloads=True)
               page = context.new_page()
               page.goto(url, wait_until="domcontentloaded")
-              page.wait_for_timeout(10000)
+              page.wait_for_timeout(15000)
 
-              with page.expect_download(timeout=60000) as download_info:
-                  clicked = False
+              # محاولة إيجاد رابط التحميل في شريط التضمين السفلي أو قائمة الملف
+              for frame in page.frames:
+                  dl = frame.locator("a[href*=\"download\"], button[aria-label*=\"Download\" i], button[title*=\"Download\" i], [id*=\"Download\" i]").first
+                  if dl.count() > 0:
+                      with page.expect_download(timeout=60000) as download_info:
+                          dl.click(force=True)
+                      download_info.value.save_as("new.xlsx")
+                      break
+              else:
+                  # إذا لم يظهر زر مباشر، نفتح قائمة File ثم Download
                   for frame in page.frames:
-                      btn = frame.locator("[aria-label*=\"Download\" i], [title*=\"Download\" i], [data-icon-name*=\"Download\" i]").first
-                      if btn.count() > 0:
-                          btn.click(force=True)
-                          clicked = True
-                          break
-                  if not clicked:
-                      raise Exception("Download button not found in any frame")
-
-              download = download_info.value
-              download.save_as("new.xlsx")
+                      file_btn = frame.locator("button:has-text(\"File\"), [aria-label=\"File\"]").first
+                      if file_btn.count() > 0:
+                          file_btn.click(force=True)
+                          page.wait_for_timeout(2000)
+                          save_as = frame.locator("text=/Save as|Download/i").first
+                          if save_as.count() > 0:
+                              save_as.click(force=True)
+                              page.wait_for_timeout(2000)
+                              dl_copy = frame.locator("text=/Download a Copy|Download/i").first
+                              with page.expect_download(timeout=60000) as download_info:
+                                  dl_copy.click(force=True)
+                              download_info.value.save_as("new.xlsx")
+                              break
               browser.close()
           '
-          test $(stat -c%s new.xlsx) -gt 1000
+          test -f new.xlsx && test $(stat -c%s new.xlsx) -gt 1000
           mv new.xlsx data.xlsx
       - name: Commit if changed
         run: |
