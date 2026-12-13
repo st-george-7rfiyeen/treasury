@@ -90,7 +90,7 @@ a{color:var(--pri)}
 </head>
 <body>
 <header>
- <h1><span>⛪ خزينة الكنيسة</span><button class="rb" onclick="load(true)">↻ تحديث</button></h1>
+ <h1><span>⛪ خزينة الكنيسة</span><span style="display:flex;gap:6px"><button class="rb" onclick="$('xf').click()">📂 رفع ملف</button><button class="rb" id="rf" onclick="load(true)">↻ تحديث</button></span></h1><input type="file" id="xf" accept=".xlsx,.xlsm,.xls" hidden onchange="pick(this)">
  <small id="upd">جاري التحميل…</small>
  <div class="bal" id="bal"></div>
 </header>
@@ -160,10 +160,8 @@ function parsePL(arr){
  const mo2=cols.map(c=>{const {k,l}=ml(c.c);const v={};rows.forEach((r,j)=>v[m2[j].n]=r[c.i]===""?0:num(r[c.i]));return{k,l,v}});
  return fin(m2,mo2,1)}
 
-async function load(manual){
- try{
-  if(manual)$("upd").textContent="جاري التحديث…";
-  const wb=XLSX.read(await getBuf(),{type:"array",cellDates:true});
+function apply(buf){
+  const wb=XLSX.read(buf,{type:"array",cellDates:true});
   let tr=null,pl=null,best=0;
   for(const n of wb.SheetNames){
    const ws=wb.Sheets[n];
@@ -175,8 +173,22 @@ async function load(manual){
   if(!tr)throw new Error("لم أجد شيت الخزينة (أعمدة: خزينة / المبلغ)");
   T=tr.map(r=>{const d=toDate(r["التاريخ"]);const a=num(r["المبلغ"]);const s=sign(String(r["نوع الحركة"]));
    return{...r,_ds:iso(d),_a:a,_s:s,_v:a*s}}).filter(r=>r["المبلغ"]!==""||r["خزينة"]);
-  PL=pl;loadedAt=new Date();render()
- }catch(e){$("upd").textContent="⚠ "+e.message;if(!T.length)$("v1").innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+  PL=pl;loadedAt=new Date();render()}
+
+/* ===== رفع ملف من الموبايل (محلي على الجهاز فقط) ===== */
+let UP=null;
+const idb=(m,v)=>new Promise(res=>{try{const q=indexedDB.open("fc",1);q.onupgradeneeded=()=>q.result.createObjectStore("f");
+ q.onsuccess=()=>{const st=q.result.transaction("f",m==="get"?"readonly":"readwrite");const o=st.objectStore("f");const r=m==="get"?o.get("up"):m==="set"?o.put(v,"up"):o.delete("up");st.oncomplete=()=>res(r.result);st.onerror=()=>res()};q.onerror=()=>res()}catch(e){res()}});
+async function pick(inp){
+ const f=inp.files[0];inp.value="";if(!f)return;
+ const prev=UP;
+ try{const buf=await f.arrayBuffer();UP={name:f.name,at:Date.now()};apply(buf);idb("set",{buf,name:f.name,at:UP.at})}
+ catch(e){UP=prev;$("upd").textContent="⚠ الملف غير صالح: "+e.message}}
+async function load(manual){
+ if(UP&&!manual)return;
+ if(UP&&manual){UP=null;idb("del")}
+ try{if(manual)$("upd").textContent="جاري التحديث…";apply(await getBuf())}
+ catch(e){$("upd").textContent="⚠ "+e.message;if(!T.length)$("v1").innerHTML='<div class="err">'+esc(e.message)+'</div>'}
 }
 
 function uniq(rows,k){return[...new Set(rows.map(r=>String(r[k]??"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"))}
@@ -187,7 +199,8 @@ function treasuries(){
 function render(){
  const tr=treasuries();TRN=tr.map(t=>t.n);
  const last=T.map(r=>r._ds).filter(Boolean).sort().pop();
- $("upd").textContent="آخر تحديث للشيت: "+(last||"—")+"  •  تحميل: "+loadedAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});
+ $("upd").textContent="آخر تحديث للشيت: "+(last||"—")+"  •  تحميل: "+loadedAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})+(UP?"  •  📂 من ملف مرفوع على جهازك ("+UP.name+")":"");
+ $("rf").textContent=UP?"↩ الرجوع للمباشر":"↻ تحديث";
  const tot=tr.reduce((a,t)=>a+t.i-t.o,0);
  $("bal").innerHTML=tr.map((t,i)=>`<div onclick="goT(${i})"><span>${esc(t.n)}</span><b>${fmt(t.i-t.o)}</b></div>`).join("")+`<div class="t" onclick="goT(-1)"><span>الإجمالي</span><b>${fmt(tot)}</b></div>`;
  home(tr,tot);renderM();renderLib()}
@@ -285,7 +298,7 @@ function doInst(){if(!dip)return showInst();try{dip.prompt();dip.userChoice.then
 window.addEventListener&&addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;showInst()});
 window.addEventListener&&addEventListener("appinstalled",hideInst);
 showInst();
-load();
+(async()=>{const s=await idb("get");if(s&&s.buf){try{UP={name:s.name,at:s.at};apply(s.buf);return}catch(e){UP=null}}load()})();
 </script>
 </body>
 </html>
