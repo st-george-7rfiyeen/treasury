@@ -209,7 +209,16 @@ function renderM(){
  $("chips2").innerHTML=`<div class="chips"><button class="${!F.month?"on":""}" onclick="setF('month','')">كل الفترة</button>${months.map(m=>`<button class="${F.month===m?"on":""}" onclick="setF('month','${m}')">${mlabel(m)}</button>`).join("")}</div>`+
   (act.length?`<div class="chips">${act.map(([k,t])=>`<span class="af" onclick="${k==="ft"?"F.from=F.to='';renderM()":`setF('${k}','')`}">${esc(t)} ✕</span>`).join("")}<span onclick="clearF()">مسح الكل</span></div>`:"");
  const rows=flt(),inc=rows.filter(r=>r._s>0).reduce((a,r)=>a+r._a,0),exp=rows.filter(r=>r._s<0).reduce((a,r)=>a+r._a,0);
- let h=`<div class="sum"><div><span>مقبوضات</span><b class="in">${fmt(inc)}</b></div><div><span>مدفوعات</span><b class="out">${fmt(exp)}</b></div><div><span>الصافي</span><b class="${cls(inc-exp)}">${fmt(inc-exp)}</b></div></div>
+ /* الرصيد الفعلي: الافتتاحي = كل ما قبل بداية الفترة (حسب الخزينة المختارة فقط) */
+ const st=[F.month&&F.month+"-01",F.from].filter(Boolean).sort().pop()||"",en=[F.month&&F.month+"-31",F.to].filter(Boolean).sort()[0]||"9999";
+ const sc=T.filter(r=>r._ds&&(!F["خزينة"]||r["خزينة"]===F["خزينة"]));
+ const op=st?net(sc.filter(r=>r._ds<st)):0,pr=sc.filter(r=>r._ds>=st&&r._ds<=en);
+ const pi=pr.filter(r=>r._s>0).reduce((a,r)=>a+r._a,0),po=pr.filter(r=>r._s<0).reduce((a,r)=>a+r._a,0);
+ const extra=FK.some(k=>k!=="خزينة"&&F[k])||F.q;
+ const per=st||en!=="9999"?(F.month?mlabel(F.month):"الفترة"):"كل الفترة";
+ let h=`<div style="font-size:12px;color:var(--mut);margin:2px 2px 4px">${esc(F["خزينة"]||"كل الخزن")} • ${per}</div>
+ <div class="sum" style="grid-template-columns:1fr 1fr"><div><span>${st?"رصيد أول الفترة":"الرصيد الافتتاحي"}</span><b class="${cls(op)}">${fmt(op)}</b></div><div style="background:var(--pri);color:#fff"><span style="color:#fff;opacity:.85">${en!=="9999"?"رصيد آخر الفترة":"الرصيد الحالي"}</span><b>${fmt(op+pi-po)}</b></div><div><span>مقبوضات</span><b class="in">${fmt(pi)}</b></div><div><span>مدفوعات</span><b class="out">${fmt(po)}</b></div></div>`
+ +(extra?`<div class="sum"><div><span>مقبوضات (بعد الفلاتر)</span><b class="in">${fmt(inc)}</b></div><div><span>مدفوعات (بعد الفلاتر)</span><b class="out">${fmt(exp)}</b></div><div><span>الصافي</span><b class="${cls(inc-exp)}">${fmt(inc-exp)}</b></div></div>`:"")+`
  <div class="seg"><button class="${view==="g"?"on":""}" onclick="view='g';renderM()">🗂 مجمّع</button><button class="${view==="l"?"on":""}" onclick="view='l';renderM()">📋 قائمة</button><span class="cnt">${rows.length} حركة</span></div>`;
  if(!rows.length)h+='<div class="empty">لا توجد حركات مطابقة</div>';
  else if(view==="g")h+=grouped(rows);
