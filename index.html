@@ -135,7 +135,7 @@ const num=v=>typeof v==="number"?v:parseFloat(String(v).replace(/[,\s]/g,"").rep
 
 async function getBuf(){
  const tries=[CFG.LOCAL+"?t="+Date.now()];
- const b64=btoa(CFG.ONEDRIVE).replace(/=+$/,"").replace(/\//g,"_").replace(/\+/g,"-");
+ const b64=btoa(CFG.ONEDRIVE.split("?")[0]).replace(/=+$/,"").replace(/\//g,"_").replace(/\+/g,"-");
  tries.push("https://api.onedrive.com/v1.0/shares/u!"+b64+"/root/content");
  let last;for(const u of tries){try{const r=await fetch(u,{cache:"no-store"});if(r.ok){const b=await r.arrayBuffer();if(b.byteLength>1000)return b}last=r.status}catch(e){last=e.message}}
  throw new Error("تعذر تحميل الملف ("+last+")")}
@@ -250,10 +250,13 @@ function renderLib(){
  const sel=LS.length?p.months.filter(m=>LS.includes(m.k)):p.months;
  const sum=m=>m?sel.reduce((a,x)=>a+(x.v[m.n]||0),0):0;
  const all=!LS.length,sales=sum(p.S),netp=sum(p.N);
+ const W=p.metrics.filter(m=>/مسحوبات/.test(m.n)),main=p.metrics.filter(m=>!W.includes(m));
  let h=`<div class="chips"><button class="${all?"on":""}" onclick="togM('')">الإجمالي (كل الشهور)</button>${p.months.map(m=>`<button class="${LS.includes(m.k)?"on":""}" onclick="togM('${m.k}')">${esc(m.l)}</button>`).join("")}</div>
  <div style="font-size:12px;color:var(--mut);margin:0 2px 4px">${all?"إجمالي "+p.months.length+" شهور":"المحدد: "+sel.map(m=>esc(m.l)).join("، ")} <span>(اضغط على أكثر من شهر لتجميعهم)</span></div>
  <div class="sum" style="grid-template-columns:1fr 1fr"><div><span>المبيعات</span><b>${fmt(sales)}</b></div><div><span>مجمل الربح</span><b class="${cls(sum(p.G))}">${fmt(sum(p.G))}</b></div><div><span>صافي الربح</span><b class="${cls(netp)}">${fmt(netp)}</b></div><div><span>هامش صافي الربح</span><b>${sales?(netp/sales*100).toFixed(1):0}%</b></div></div>
- <div class="sec">تفاصيل البنود</div><div class="bk">${p.metrics.map(m=>{const v=sum(m);const pc=sales?v/sales*100:0;return`<div><div class="t" style="padding:0;border:0"><span>${esc(m.n)}</span><b class="${v<0?"out":""}">${fmt(v)}</b></div><i style="width:${Math.min(100,Math.abs(pc))}%;background:${v<0?"var(--out)":"var(--in)"}"></i><small style="color:var(--mut);font-size:11px">${pc.toFixed(1)}% من المبيعات</small></div>`}).join("")}</div>`;
+ <div class="sec">تفاصيل البنود</div><div class="bk">${main.map(m=>{const v=sum(m);const pc=sales?v/sales*100:0;return`<div><div class="t" style="padding:0;border:0"><span>${esc(m.n)}</span><b class="${v<0?"out":""}">${fmt(v)}</b></div><i style="width:${Math.min(100,Math.abs(pc))}%;background:${v<0?"var(--out)":"var(--in)"}"></i><small style="color:var(--mut);font-size:11px">${pc.toFixed(1)}% من المبيعات</small></div>`}).join("")}</div>`;
+
+ if(W.length)h+=W.map(w=>`<div class="sec">💸 ${esc(w.n)}</div><div class="bk wd"><div class="t" style="padding:0;border:0"><span>${all?"إجمالي كل الشهور":"إجمالي المحدد"}</span><b style="font-size:18px">${fmt(sum(w))}</b></div>${sel.filter(m=>m.v[w.n]).map(m=>`<div class="t"><span>${esc(m.l)}</span><b>${fmt(m.v[w.n])}</b></div>`).join("")||'<div style="color:var(--mut);font-size:12.5px">لا توجد مسحوبات في الفترة</div>'}</div>`).join("");
  const mx=Math.max(1,...p.months.map(m=>p.S?m.v[p.S.n]:0));
  h+=`<div class="sec">الشهور</div><div class="ch">${p.months.map(m=>`<div class="cc" style="opacity:${all||LS.includes(m.k)?1:.35}" onclick="togM('${m.k}')"><div class="bb"><i style="height:${(p.S?m.v[p.S.n]:0)/mx*100}%;background:var(--pri)"></i><i style="height:${Math.max(0,p.N?m.v[p.N.n]:0)/mx*100}%;background:var(--in)"></i></div><small>${esc(m.l)}</small></div>`).join("")}</div><div class="lg"><span style="color:var(--pri)">■ مبيعات</span> &nbsp; <span style="color:var(--in)">■ صافي الربح</span></div>`;
  const cell=v=>`<td><span class="nm ${v<0?"out":""}">${fmt(v)}</span></td>`;
@@ -271,11 +274,14 @@ const standalone=()=>(window.matchMedia&&matchMedia("(display-mode: standalone)"
 function showInst(){
  let off="";try{off=localStorage.getItem("inst")}catch(e){}
  if(off||standalone()){$("inst").innerHTML="";return}
- const ios=/iphone|ipad|ipod/i.test(navigator.userAgent||"");
- const how=dip?"اضغط «تثبيت» وهتلاقيه على شاشة موبايلك":ios?"من زر المشاركة ⬆️ في سفاري اختر «إضافة إلى الشاشة الرئيسية»":"من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»";
+ const ua=navigator.userAgent||"",ios=/iphone|ipad|ipod/i.test(ua),inapp=/FBAN|FBAV|Instagram|Line\/|MicroMessenger|Telegram|WhatsApp|Snapchat|GSA\/|; wv\)/i.test(ua);
+ const how=inapp?"⚠ أنت فاتح الرابط من داخل تطبيق (واتساب/فيسبوك…). افتحه من متصفح كروم أو سفاري عشان التثبيت يشتغل (⋮ ← فتح في المتصفح)":
+  dip?"اضغط «تثبيت» وبعدها «تثبيت» في النافذة اللي هتظهر":
+  ios?"من زر المشاركة ⬆️ في سفاري اختر «إضافة إلى الشاشة الرئيسية»":
+  "من قائمة كروم ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»";
  $("inst").innerHTML=`<div class="ib"><div>📲 <b>نزّل الصفحة كتطبيق على موبايلك</b> باسم «خزينة الكنيسة»<br><small>${how}</small></div>${dip?'<button onclick="doInst()">تثبيت</button>':""}<span onclick="hideInst()">✕</span></div>`}
 function hideInst(){try{localStorage.setItem("inst","1")}catch(e){}$("inst").innerHTML=""}
-function doInst(){dip.prompt();dip.userChoice.then(()=>{dip=null;hideInst()})}
+function doInst(){if(!dip)return showInst();try{dip.prompt();dip.userChoice.then(c=>{dip=null;c.outcome==="accepted"?hideInst():showInst()}).catch(()=>{dip=null;showInst()})}catch(e){dip=null;showInst()}}
 window.addEventListener&&addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;showInst()});
 window.addEventListener&&addEventListener("appinstalled",hideInst);
 showInst();

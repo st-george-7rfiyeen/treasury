@@ -1,4 +1,4 @@
-const C="church-v3",A=["./","index.html","manifest.json","icon.svg"];
+const C="church-v4",A=["./","index.html","manifest.json","icon.svg"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener("activate",e=>e.waitUntil(clients.claim()));
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;
