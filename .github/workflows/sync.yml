@@ -9,11 +9,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Setup Python and Playwright
+        run: |
+          pip install playwright
+          playwright install chromium
       - name: Download xlsx from OneDrive
         run: |
-          LINK="https://1drv.ms/x/c/9f6723e85f7ba94a/IQQUDNkcTI16SYQjqtTe9Bg7AcsR7mHWCmm5xhpH60BQRzI"
-          B64=$(printf '%s' "$LINK" | base64 -w0 | tr '+/' '-_' | tr -d '=')
-          curl -fsSL -A "Mozilla/5.0" "https://onedrive.com" -o new.xlsx
+          python3 -c '
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto("https://1drv.ms", wait_until="networkidle")
+              with page.expect_download(timeout=60000) as download_info:
+                  page.locator("button[aria-label*=\"Download\"], button[title*=\"Download\"], a[aria-label*=\"Download\"]").first.click()
+              download = download_info.value
+              download.save_as("new.xlsx")
+              browser.close()
+          '
           test $(stat -c%s new.xlsx) -gt 1000
           mv new.xlsx data.xlsx
       - name: Commit if changed
