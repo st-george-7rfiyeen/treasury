@@ -11,13 +11,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download xlsx from OneDrive
         run: |
-          LINK="https://1drv.ms"
+          LINK="https://1drv.ms/x/c/9f6723e85f7ba94a/IQQUDNkcTI16SYQjqtTe9Bg7AcsR7mHWCmm5xhpH60BQRzI"
           B64=$(printf '%s' "$LINK" | base64 -w0 | tr '+/' '-_' | tr -d '=')
-          curl -fsSL -A "Mozilla/5.0" "https://api.onedrive.com/v1.0/shares/u!$B64/root/content" -o new.xlsx
+          curl -fsSL -A "Mozilla/5.0" "https://onedrive.com" -o new.xlsx
           test $(stat -c%s new.xlsx) -gt 1000
           mv new.xlsx data.xlsx
       - name: Commit if changed
         run: |
-          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git config user.name "bot"; git config user.email "bot@https://github.com"
           git add data.xlsx
           git diff --cached --quiet || (git commit -m "update data" && git push)
