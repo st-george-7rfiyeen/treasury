@@ -16,13 +16,29 @@ jobs:
       - name: Download xlsx from OneDrive
         run: |
           python3 -c '
+          import time
           from playwright.sync_api import sync_playwright
+
+          url = "https://1drv.ms"
+
           with sync_playwright() as p:
               browser = p.chromium.launch()
-              page = browser.new_page()
-              page.goto("https://1drv.ms", wait_until="networkidle")
+              context = browser.new_context(accept_downloads=True)
+              page = context.new_page()
+              page.goto(url, wait_until="domcontentloaded")
+              page.wait_for_timeout(10000)
+
               with page.expect_download(timeout=60000) as download_info:
-                  page.locator("button[aria-label*=\"Download\"], button[title*=\"Download\"], a[aria-label*=\"Download\"]").first.click()
+                  clicked = False
+                  for frame in page.frames:
+                      btn = frame.locator("[aria-label*=\"Download\" i], [title*=\"Download\" i], [data-icon-name*=\"Download\" i]").first
+                      if btn.count() > 0:
+                          btn.click(force=True)
+                          clicked = True
+                          break
+                  if not clicked:
+                      raise Exception("Download button not found in any frame")
+
               download = download_info.value
               download.save_as("new.xlsx")
               browser.close()
