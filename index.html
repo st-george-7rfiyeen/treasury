@@ -179,12 +179,47 @@ function apply(buf){
 let UP=null;
 const idb=(m,v)=>new Promise(res=>{try{const q=indexedDB.open("fc",1);q.onupgradeneeded=()=>q.result.createObjectStore("f");
  q.onsuccess=()=>{const st=q.result.transaction("f",m==="get"?"readonly":"readwrite");const o=st.objectStore("f");const r=m==="get"?o.get("up"):m==="set"?o.put(v,"up"):o.delete("up");st.oncomplete=()=>res(r.result);st.onerror=()=>res()};q.onerror=()=>res()}catch(e){res()}});
+let PB=null,shMode="f";
 async function pick(inp){
  const f=inp.files[0];inp.value="";if(!f)return;
  const prev=UP;
- try{const buf=await f.arrayBuffer();UP={name:f.name,at:Date.now()};apply(buf);idb("set",{buf,name:f.name,at:UP.at})}
+ try{const buf=await f.arrayBuffer();UP={name:f.name,at:Date.now()};apply(buf);PB={buf,name:f.name};idb("set",{buf,name:f.name,at:UP.at});openUp()}
  catch(e){UP=prev;$("upd").textContent="⚠ الملف غير صالح: "+e.message}}
+
+/* ===== الرفع إلى GitHub (يستبدل data.xlsx للجميع) ===== */
+const GHC=()=>{try{return JSON.parse(localStorage.getItem("gh")||"null")}catch(e){return null}};
+function ghGuess(){const h=location.hostname,p=location.pathname.split("/").filter(Boolean);
+ if(/github\.io$/.test(h)){const o=h.split(".")[0];return o+"/"+(p[0]&&!/\./.test(p[0])?p[0]:o+".github.io")}return""}
+const b64=buf=>{let s="";const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+async function pushGH(buf,c){
+ const api="https://api.github.com/repos/"+c.repo+"/contents/data.xlsx";
+ const H={Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
+ let sha;const g=await fetch(api,{headers:H,cache:"no-store"});
+ if(g.ok)sha=(await g.json()).sha;
+ else if(g.status!==404)throw new Error(g.status===401||g.status===403?"التوكن غير صالح أو بدون صلاحية (Contents: Read and write)":"تعذر الوصول للمستودع "+c.repo+" ("+g.status+")");
+ const r=await fetch(api,{method:"PUT",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify({message:"تحديث البيانات من التطبيق",content:b64(buf),sha})});
+ if(!r.ok)throw new Error(r.status===401||r.status===403?"التوكن بدون صلاحية كتابة على هذا المستودع":r.status===409||r.status===422?"تعارض في الملف، حاول مرة أخرى":"فشل الرفع ("+r.status+")")}
+function openUp(){shMode="u";renderUp();$("ov").classList.add("o")}
+function renderUp(msg,done){
+ const c=GHC();
+ $("sh").innerHTML=`<h2><span>📂 تم تحميل «${esc(PB?PB.name:"")}» للعرض</span><span onclick="closeSh()" style="cursor:pointer">✕</span></h2>
+ <div style="font-size:13px;line-height:1.7;color:var(--mut)">الآن الصفحة تعرض الملف على جهازك فقط. لو عايزه يظهر لكل الناس ويحل محل الملف القديم على GitHub:</div>
+ ${done?"":(c?`<button class="go" onclick="doPush()">☁ رفع إلى GitHub (استبدال data.xlsx)</button><div style="font-size:11.5px;color:var(--mut);margin-top:6px">المستودع: ${esc(c.repo)} • <u onclick="GHC_reset()">تغيير الإعدادات / مسح التوكن</u></div>`
+ :`<div class="sg" style="grid-template-columns:1fr;margin-top:10px"><div><label>المستودع (اسم-المستخدم/اسم-المستودع)</label><input id="ghr" value="${esc(ghGuess())}" dir="ltr" placeholder="user/repo"></div><div><label>توكن GitHub (يُحفظ على جهازك فقط)</label><input id="ght" type="password" dir="ltr" placeholder="github_pat_..."></div></div><button class="go" onclick="saveGH()">💾 حفظ الإعدادات والرفع</button>`)}
+ <div id="ups" style="margin-top:10px;font-size:13px;min-height:18px">${msg||""}</div>
+ <div class="sf"><button onclick="closeSh()">${done?"تم":"إبقاء على جهازي فقط"}</button></div>`}
+function saveGH(){const repo=$("ghr").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\/$/,""),token=$("ght").value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){$("ups").textContent="⚠ اكتب المستودع بالشكل user/repo والصق التوكن";return}
+ try{localStorage.setItem("gh",JSON.stringify({repo,token}))}catch(e){}doPush({repo,token})}
+function GHC_reset(){try{localStorage.removeItem("gh")}catch(e){}renderUp()}
+async function doPush(c){
+ c=c&&c.repo?c:GHC();if(!c||!PB)return;
+ $("ups").textContent="⏳ جاري الرفع…";
+ try{await pushGH(PB.buf,c);UP={name:PB.name,at:Date.now(),pushed:true};idb("set",{buf:PB.buf,name:PB.name,at:UP.at,pushed:true});render();
+  renderUp("✅ تم رفع الملف إلى GitHub بنجاح. هيظهر لكل المستخدمين خلال دقايق قليلة (بعد ما GitHub Pages تنشره).",true)}
+ catch(e){renderUp("⚠ "+e.message)}}
 async function load(manual){
+ if(UP&&UP.pushed&&Date.now()-UP.at>6e5){UP=null;idb("del")}
  if(UP&&!manual)return;
  if(UP&&manual){UP=null;idb("del")}
  try{if(manual)$("upd").textContent="جاري التحديث…";apply(await getBuf())}
@@ -199,7 +234,7 @@ function treasuries(){
 function render(){
  const tr=treasuries();TRN=tr.map(t=>t.n);
  const last=T.map(r=>r._ds).filter(Boolean).sort().pop();
- $("upd").textContent="آخر تحديث للشيت: "+(last||"—")+"  •  تحميل: "+loadedAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})+(UP?"  •  📂 من ملف مرفوع على جهازك ("+UP.name+")":"");
+ $("upd").textContent="آخر تحديث للشيت: "+(last||"—")+"  •  تحميل: "+loadedAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})+(UP?(UP.pushed?"  •  ✅ تم الرفع إلى GitHub":"  •  📂 من ملف مرفوع على جهازك ("+UP.name+")"):"");
  $("rf").textContent=UP?"↩ الرجوع للمباشر":"↻ تحديث";
  const tot=tr.reduce((a,t)=>a+t.i-t.o,0);
  $("bal").innerHTML=tr.map((t,i)=>`<div onclick="goT(${i})"><span>${esc(t.n)}</span><b>${fmt(t.i-t.o)}</b></div>`).join("")+`<div class="t" onclick="goT(-1)"><span>الإجمالي</span><b>${fmt(tot)}</b></div>`;
@@ -245,10 +280,10 @@ function renderM(){
  if(!rows.length)h+='<div class="empty">لا توجد حركات مطابقة</div>';
  else if(view==="g")h+=grouped(rows);
  else{const s=rows.slice().sort((a,b)=>b._ds.localeCompare(a._ds));h+=s.slice(0,lim).map(card).join("")+(s.length>lim?`<button class="more" onclick="lim+=60;renderM()">عرض المزيد (${s.length-lim})</button>`:"")}
- $("l2").innerHTML=h;if($("ov").classList.contains("o"))renderSh()}
+ $("l2").innerHTML=h;if($("ov").classList.contains("o")&&shMode==="f")renderSh()}
 function setF(k,v){F[k]=v;lim=60;renderM()}
 function clearF(){F={};$("q").value="";lim=60;renderM()}
-function openSh(){renderSh();$("ov").classList.add("o")}function closeSh(){$("ov").classList.remove("o")}
+function openSh(){shMode="f";renderSh();$("ov").classList.add("o")}function closeSh(){$("ov").classList.remove("o")}
 function renderSh(){
  $("sh").innerHTML=`<h2><span>⚙ الفلاتر</span><span onclick="closeSh()" style="cursor:pointer">✕</span></h2><div class="sg">`+
  FK.map(k=>`<div><label>${FL[k]}</label><select onchange="setF('${k}',this.value)"><option value="">الكل</option>${uniq(T,k).map(o=>`<option ${F[k]===o?"selected":""}>${esc(o)}</option>`).join("")}</select></div>`).join("")+
@@ -298,7 +333,7 @@ function doInst(){if(!dip)return showInst();try{dip.prompt();dip.userChoice.then
 window.addEventListener&&addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;showInst()});
 window.addEventListener&&addEventListener("appinstalled",hideInst);
 showInst();
-(async()=>{const s=await idb("get");if(s&&s.buf){try{UP={name:s.name,at:s.at};apply(s.buf);return}catch(e){UP=null}}load()})();
+(async()=>{const s=await idb("get");if(s&&s.buf){try{UP={name:s.name,at:s.at,pushed:s.pushed};apply(s.buf);return}catch(e){UP=null}}load()})();
 </script>
 </body>
 </html>
