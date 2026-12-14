@@ -249,7 +249,7 @@ function render(){
 
 function home(tr,tot){
  let h=`<div class="tc" style="background:var(--acc);color:#1b2433" onclick="goT(-1)"><h3 style="color:#1b2433">إجمالي كل الخزن</h3><div class="v">${fmt(tot)}</div><div class="s" style="color:#1b2433"><span>مقبوضات ${fmt(tr.reduce((a,t)=>a+t.i,0))}</span><span>مدفوعات ${fmt(tr.reduce((a,t)=>a+t.o,0))}</span></div></div>`;
- h+=tr.map((t,i)=>`<div class="tc" onclick="goT(${i})"><h3><span>${esc(t.n)}</span><span style="font-size:11px">آخر حركة ${esc(t.d)}</span></h3><div class="v ${cls(t.i-t.o)}">${fmt(t.i-t.o)}</div><div class="s"><span>⬇ مقبوضات <b class="in">${fmt(t.i)}</b></span><span>⬆ مدفوعات <b class="out">${fmt(t.o)}</b></span></div></div>`).join("");
+ h+=tr.map((t,i)=>`<div class="tc" onclick="goT(${i})"><h3><span>${esc(t.n)}</span><span style="font-size:11px">آخر حركة ${esc(t.d)}</span></h3><div class="v ${cls(t.i-t.o)}">${fmt(t.i-t.o)}</div><div class="s"><span>⬆ مقبوضات <b class="in">${fmt(t.i)}</b></span><span>⬇ مدفوعات <b class="out">${fmt(t.o)}</b></span></div></div>`).join("");
  h+=`<div class="sec">🕘 آخر الحركات</div>`+T.slice().sort((a,b)=>b._ds.localeCompare(a._ds)).slice(0,6).map(card).join("")+`<button class="more" onclick="goT(-1)">عرض كل الحركات ←</button>`;
  $("v1").innerHTML=h}
 function goT(i){F=i<0?{}:{"خزينة":TRN[i]};$("q").value="";lim=60;renderM();tab(2)}
