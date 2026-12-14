@@ -268,7 +268,7 @@ function grouped(rows){
  const sec=(title,c,rs)=>!rs.length?"":`<div class="gs ${c}"><span>${title} <small>(${rs.length} حركة)</small></span><b>${fmt(sa(rs))}</b></div>`+
   g(rs,"رئيسية").map(([m,x])=>`<details><summary><span>${esc(m)} <small>(${x.length})</small></span><em class="${c}">${fmt(sa(x))}</em></summary>`+
    g(x,"بند").map(([b,rr])=>`<details><summary><span>${esc(b)} <small>(${rr.length})</small></span><em class="${c}">${fmt(sa(rr))}</em></summary><div class="in2">${rr.sort((p,q)=>q._ds.localeCompare(p._ds)).map(card).join("")}</div></details>`).join("")+`</details>`).join("");
- return sec("⬇ المقبوضات","in",rows.filter(r=>r._s>0))+sec("⬆ المدفوعات","out",rows.filter(r=>r._s<0))+sec("❔ غير مصنّفة","",rows.filter(r=>!r._s))}
+ return sec("⬆ المقبوضات","in",rows.filter(r=>r._s>0))+sec("⬇ المدفوعات","out",rows.filter(r=>r._s<0))+sec("❔ غير مصنّفة","",rows.filter(r=>!r._s))}
 function renderM(){
  const months=[...new Set(T.map(r=>r._ds.slice(0,7)).filter(Boolean))].sort();
  const act=[...FK.filter(k=>F[k]).map(k=>[k,FL[k]+": "+F[k]]),...(F.from||F.to?[["ft","📅 "+(F.from||"…")+" → "+(F.to||"…")]]:[])];
